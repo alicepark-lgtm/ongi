@@ -2343,16 +2343,18 @@
             attributionControl: true
           });
 
-          // 1순위: CARTO Voyager 타일 (로컬 파일(file://)로 열어도 차단되지 않음)
+          // 1순위: Esri World Street Map (API 키 불필요, file://로 열어도 동작)
+          //   ※ CARTO는 API 키가 없으면 워터마크 이미지를 '정상 응답'으로 보내
+          //     오류 감지가 불가능하므로 사용하지 않음
           // 2순위: OpenStreetMap 공식 타일 (Referer가 없으면 403으로 차단될 수 있음)
           // 3순위: 타일별 캔버스 격자 (네트워크가 완전히 막힌 경우)
           const tileSources = [
             {
-              url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
+              // Esri 타일 주소는 {z}/{y}/{x} 순서임에 주의
+              url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
               options: {
-                subdomains: "abcd",
                 maxZoom: 16,
-                attribution: "&copy; OpenStreetMap contributors &copy; CARTO"
+                attribution: "Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors"
               }
             },
             {
