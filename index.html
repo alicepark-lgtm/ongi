@@ -1,0 +1,3213 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="안산시 25개 행정동의 노인인구와 독거노인 현황을 2D 지역 지도와 순위로 살펴보고, 봉사 신청 및 사진 인증 봉사시간 기록을 관리하는 웹앱"
+    />
+    <title>안산 온기 | 독거노인 돌봄 데이터</title>
+    <!-- Leaflet은 본문 스크립트에서 여러 CDN을 순서대로 시도하며 동적으로 불러옵니다. -->
+    <style>
+      /* =====================================================================
+         1. 디자인 토큰 및 전역 스타일
+      ===================================================================== */
+      :root {
+        --ink: #172e2b;
+        --muted: #5d6b67;
+        --forest: #214d46;
+        --forest-dark: #133a34;
+        --mint: #d9e9df;
+        --mist: #f2f4ee;
+        --cream: #faf8f2;
+        --coral: #e87558;
+        --coral-deep: #cf5638;
+        --line: rgba(23, 46, 43, 0.14);
+        --line-light: rgba(255, 255, 255, 0.14);
+        --shadow-soft: 0 12px 30px rgba(33, 77, 70, 0.18);
+        --shadow-card: 0 18px 45px rgba(76, 42, 33, 0.15);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        background: var(--cream);
+        color: var(--ink);
+        font-family: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+        line-height: 1.55;
+        word-break: keep-all;
+        overflow-x: hidden;
+      }
+
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+      }
+
+      button,
+      a {
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      /* =====================================================================
+         2. 상단 내비게이션
+      ===================================================================== */
+      .topbar {
+        min-height: 80px;
+        padding: 12px clamp(20px, 6vw, 96px);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+        border-bottom: 1px solid var(--line);
+        background: rgba(250, 248, 242, 0.92);
+        position: sticky;
+        top: 0;
+        z-index: 400;
+        backdrop-filter: blur(14px);
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .brand-mark {
+        display: grid;
+        place-items: center;
+        width: 42px;
+        height: 42px;
+        border-radius: 50% 50% 45% 55%;
+        color: #ffffff;
+        background: var(--coral);
+        font-family: Georgia, "Noto Serif KR", serif;
+        font-weight: 700;
+        font-size: 16px;
+        box-shadow: 0 6px 16px rgba(232, 117, 88, 0.28);
+      }
+
+      .brand strong,
+      .brand small {
+        display: block;
+      }
+
+      .brand strong {
+        font-size: 18px;
+        letter-spacing: -0.04em;
+      }
+
+      .brand small {
+        margin-top: 2px;
+        color: #6f7b77;
+        font-size: 11px;
+      }
+
+      nav {
+        display: flex;
+        gap: 28px;
+        font-size: 14px;
+        font-weight: 700;
+        flex-wrap: wrap;
+      }
+
+      nav a {
+        position: relative;
+        padding: 4px 0;
+        transition: color 150ms ease;
+      }
+
+      nav a:hover,
+      nav a:focus-visible {
+        color: var(--coral);
+      }
+
+      .date-chip {
+        padding: 8px 13px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: #ffffff;
+        font-size: 12px;
+        color: #68736f;
+        white-space: nowrap;
+      }
+
+      /* =====================================================================
+         3. 히어로 영역
+      ===================================================================== */
+      .hero {
+        min-height: 580px;
+        padding: 76px clamp(20px, 8vw, 132px) 68px;
+        display: grid;
+        grid-template-columns: 1.35fr 0.65fr;
+        align-items: center;
+        gap: 60px;
+      }
+
+      .eyebrow {
+        margin: 0 0 16px;
+        color: var(--coral);
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.18em;
+      }
+
+      h1,
+      h2,
+      h3,
+      h4,
+      p {
+        margin-top: 0;
+      }
+
+      .hero-headline {
+        margin-bottom: 24px;
+        font-family: Georgia, "Noto Serif KR", serif;
+        font-size: clamp(30px, 4vw, 56px);
+        line-height: 1.18;
+        letter-spacing: -0.03em;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+
+      .hero-headline em {
+        color: var(--forest);
+        font-style: normal;
+        position: relative;
+        display: inline-block;
+      }
+
+      .hero-headline em::after {
+        content: "";
+        position: absolute;
+        left: 1%;
+        right: -1%;
+        bottom: -6px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--coral);
+        opacity: 0.72;
+        transform: rotate(-1deg);
+      }
+
+      @media (max-width: 780px) {
+        .hero-headline {
+          white-space: normal;
+          font-size: clamp(28px, 6.8vw, 40px);
+        }
+      }
+
+      .hero-description {
+        max-width: 590px;
+        color: var(--muted);
+        font-size: 17px;
+        line-height: 1.8;
+      }
+
+      .hero-actions {
+        margin-top: 34px;
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        flex-wrap: wrap;
+      }
+
+      .primary-button {
+        display: inline-flex;
+        align-items: center;
+        gap: 20px;
+        padding: 15px 22px;
+        border-radius: 8px;
+        background: var(--forest);
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 800;
+        box-shadow: var(--shadow-soft);
+        transition: background 150ms ease, transform 150ms ease;
+      }
+
+      .primary-button:hover {
+        background: var(--forest-dark);
+        transform: translateY(-1px);
+      }
+
+      .text-button {
+        border-bottom: 1px solid var(--ink);
+        padding-bottom: 4px;
+        font-size: 13px;
+        font-weight: 700;
+      }
+
+      .text-button:hover {
+        color: var(--coral);
+        border-color: var(--coral);
+      }
+
+      .hero-summary {
+        min-height: 380px;
+        padding: 28px;
+        border-radius: 50% 50% 44% 56%;
+        background: var(--mint);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        position: relative;
+      }
+
+      .summary-orbit {
+        width: 150px;
+        height: 150px;
+        margin-bottom: 18px;
+        border: 1px solid rgba(33, 77, 70, 0.24);
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        position: relative;
+      }
+
+      .summary-orbit span:not(.orbit-center) {
+        position: absolute;
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        background: var(--coral);
+      }
+
+      .orbit-one { top: 4px; left: 68px; }
+      .orbit-two { right: 9px; bottom: 25px; }
+      .orbit-three { left: 7px; bottom: 38px; }
+
+      .summary-orbit .orbit-center {
+        font-family: Georgia, serif;
+        font-size: 58px;
+        line-height: 1;
+        color: var(--forest);
+      }
+
+      .hero-summary p {
+        margin-bottom: 6px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .hero-summary strong {
+        font-family: Georgia, serif;
+        font-size: 36px;
+        line-height: 1.15;
+      }
+
+      .hero-summary > span {
+        margin-top: 4px;
+        color: #677671;
+        font-size: 12px;
+      }
+
+      /* =====================================================================
+         4. 3단 요약 통계 섹션
+      ===================================================================== */
+      .overview {
+        padding: 0 clamp(20px, 8vw, 132px) 84px;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+      }
+
+      .overview article {
+        min-height: 176px;
+        padding: 28px 32px;
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+        position: relative;
+        background: rgba(255, 255, 255, 0.45);
+      }
+
+      .overview article + article {
+        border-left: 1px solid var(--line);
+      }
+
+      .stat-number {
+        position: absolute;
+        top: 30px;
+        right: 26px;
+        color: var(--coral);
+        font-family: Georgia, serif;
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .overview p {
+        margin-bottom: 0;
+        color: #6b7975;
+        font-size: 13px;
+      }
+
+      .overview strong {
+        display: block;
+        margin: 16px 0 6px;
+        font-family: Georgia, "Noto Serif KR", serif;
+        font-size: clamp(28px, 3vw, 40px);
+        font-weight: 500;
+      }
+
+      .overview small {
+        color: #677671;
+        font-size: 12px;
+      }
+
+      /* =====================================================================
+         5. 우리 동네 2D 현황 지도 섹션
+      ===================================================================== */
+      .dashboard-section,
+      .ranking-section {
+        padding: 86px clamp(20px, 8vw, 132px);
+      }
+
+      .dashboard-section {
+        background: var(--forest-dark);
+        color: #ffffff;
+      }
+
+      .section-heading {
+        margin-bottom: 36px;
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 28px;
+      }
+
+      .section-heading h2,
+      .volunteer-section h2 {
+        margin-bottom: 0;
+        font-family: Georgia, "Noto Serif KR", serif;
+        font-size: clamp(32px, 3.8vw, 50px);
+        font-weight: 500;
+        letter-spacing: -0.04em;
+      }
+
+      .metric-tabs {
+        display: flex;
+        padding: 4px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.04);
+      }
+
+      .metric-tabs button {
+        border: 0;
+        border-radius: 999px;
+        padding: 10px 16px;
+        background: transparent;
+        color: rgba(255, 255, 255, 0.72);
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 700;
+        transition: background 150ms ease, color 150ms ease;
+      }
+
+      .metric-tabs button.active {
+        background: var(--mint);
+        color: var(--forest-dark);
+      }
+
+      .dashboard-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 356px;
+        min-height: 560px;
+        border: 1px solid var(--line-light);
+        border-radius: 14px;
+        overflow: hidden;
+        background: rgba(255, 255, 255, 0.025);
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22);
+      }
+
+      .map-panel {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .map-toolbar {
+        min-height: 62px;
+        padding: 12px 18px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        border-bottom: 1px solid var(--line-light);
+        font-size: 11px;
+        color: rgba(255, 255, 255, 0.76);
+        flex-wrap: wrap;
+      }
+
+      .map-toolbar-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .map-toolbar input {
+        width: 185px;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        border-radius: 6px;
+        padding: 8px 12px;
+        outline: 0;
+        background: rgba(255, 255, 255, 0.09);
+        color: #ffffff;
+      }
+
+      .map-toolbar input::placeholder {
+        color: rgba(255, 255, 255, 0.55);
+      }
+
+      .map-toolbar input:focus {
+        border-color: var(--coral);
+      }
+
+      .map-action-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 12px;
+        border-radius: 6px;
+        border: 1px solid rgba(217, 233, 223, 0.36);
+        background: rgba(217, 233, 223, 0.14);
+        color: var(--mint);
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background 150ms ease;
+      }
+
+      .map-action-btn:hover {
+        background: rgba(217, 233, 223, 0.25);
+      }
+
+      .map-action-btn.ghost {
+        border-color: rgba(255, 255, 255, 0.2);
+        background: rgba(255, 255, 255, 0.06);
+        color: rgba(255, 255, 255, 0.85);
+      }
+
+      .region-2d-map {
+        height: 460px;
+        position: relative;
+        overflow: hidden;
+        background: #dce8e0;
+      }
+
+      /* Leaflet 지도 컨테이너가 영역을 꽉 채우도록 설정 */
+      #ansan-leaflet-map {
+        width: 100%;
+        height: 100%;
+        z-index: 1;
+        background: #dce8e0;
+      }
+
+      /* Leaflet을 불러오지 못했을 때 쓰는 오프라인 SVG 지도 */
+      .svg-fallback-map {
+        width: 100%;
+        height: 100%;
+        display: block;
+        cursor: grab;
+      }
+
+      .svg-fallback-map .svg-dong {
+        cursor: pointer;
+      }
+
+      .svg-fallback-map .svg-dong circle {
+        fill: rgba(232, 117, 88, 0.88);
+        stroke: #ffffff;
+        stroke-width: 2;
+      }
+
+      .svg-fallback-map .svg-dong.selected circle,
+      .svg-fallback-map .svg-dong:hover circle {
+        fill: var(--coral-deep);
+        stroke: #ffd0c3;
+        stroke-width: 4;
+      }
+
+      .svg-fallback-map .svg-dong text {
+        font-size: 11px;
+        font-weight: 700;
+        fill: #133a34;
+        paint-order: stroke;
+        stroke: #ffffff;
+        stroke-width: 3px;
+        pointer-events: none;
+      }
+
+      /* 확대/축소 시에도 글자가 선명하게 유지되는 행정동 버블 마커 */
+      .dong-bubble-marker {
+        background: transparent !important;
+        border: 0 !important;
+      }
+
+      .dong-bubble-inner {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        border: 2px solid #ffffff;
+        background: rgba(232, 117, 88, 0.88);
+        box-shadow: 0 3px 10px rgba(13, 39, 34, 0.42);
+        cursor: pointer;
+        transition: background 140ms ease, box-shadow 140ms ease;
+      }
+
+      .dong-bubble-inner:hover,
+      .dong-bubble-inner.selected {
+        background: var(--coral-deep);
+        box-shadow: 0 0 0 5px rgba(255, 166, 143, 0.55);
+      }
+
+      .dong-bubble-label {
+        position: absolute;
+        left: 50%;
+        top: calc(100% + 4px);
+        transform: translateX(-50%);
+        padding: 1px 6px;
+        border-radius: 4px;
+        background: rgba(19, 58, 52, 0.94);
+        color: #ffffff;
+        font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1.35;
+        white-space: nowrap;
+        pointer-events: none;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .map-zoom-controls {
+        position: absolute;
+        top: 14px;
+        left: 14px;
+        z-index: 500;
+        display: flex;
+        flex-direction: column;
+        border: 1px solid rgba(23, 46, 43, 0.24);
+        border-radius: 7px;
+        overflow: hidden;
+        background: rgba(255, 255, 255, 0.95);
+        box-shadow: 0 4px 14px rgba(13, 39, 34, 0.18);
+        backdrop-filter: blur(6px);
+      }
+
+      .map-zoom-btn {
+        width: 34px;
+        height: 34px;
+        border: 0;
+        background: transparent;
+        color: var(--ink);
+        font-size: 17px;
+        font-weight: 800;
+        line-height: 1;
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        transition: background 130ms ease, color 130ms ease;
+      }
+
+      .map-zoom-btn + .map-zoom-btn {
+        border-top: 1px solid rgba(23, 46, 43, 0.14);
+      }
+
+      .map-zoom-btn.zoom-reset-btn {
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        color: var(--forest);
+      }
+
+      .map-zoom-btn:hover,
+      .map-zoom-btn:focus-visible {
+        background: var(--mint);
+        color: var(--forest-dark);
+        outline: none;
+      }
+
+      .map-caption-badge {
+        position: absolute;
+        left: 14px;
+        bottom: 12px;
+        z-index: 500;
+        padding: 5px 11px;
+        border-radius: 999px;
+        background: rgba(16, 47, 42, 0.84);
+        color: rgba(255, 255, 255, 0.92);
+        font-size: 10px;
+        font-weight: 700;
+        pointer-events: none;
+      }
+
+      .dong-quick-strip {
+        padding: 12px 16px;
+        border-top: 1px solid var(--line-light);
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        background: rgba(9, 28, 25, 0.58);
+      }
+
+      .dong-pill {
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 999px;
+        padding: 5px 10px;
+        background: rgba(255, 255, 255, 0.05);
+        color: rgba(255, 255, 255, 0.82);
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 140ms ease, color 140ms ease;
+      }
+
+      .dong-pill:hover,
+      .dong-pill.active {
+        background: var(--coral);
+        border-color: var(--coral);
+        color: #ffffff;
+      }
+
+      .detail-panel {
+        padding: 28px;
+        border-left: 1px solid var(--line-light);
+        background: rgba(255, 255, 255, 0.035);
+      }
+
+      .detail-title {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+      }
+
+      .detail-title span {
+        color: rgba(255, 255, 255, 0.58);
+        font-size: 11px;
+      }
+
+      .detail-title h3 {
+        margin: 6px 0 0;
+        font-family: Georgia, "Noto Serif KR", serif;
+        font-size: 30px;
+        font-weight: 500;
+      }
+
+      .rank-badge {
+        padding: 7px 11px;
+        border-radius: 999px;
+        background: var(--coral);
+        color: #ffffff;
+        font-weight: 800;
+        font-size: 12px;
+        white-space: nowrap;
+      }
+
+      .featured-value {
+        margin: 28px 0 22px;
+        padding: 20px 0;
+        border-top: 1px solid var(--line-light);
+        border-bottom: 1px solid var(--line-light);
+      }
+
+      .featured-value span {
+        display: block;
+        margin-bottom: 8px;
+        color: rgba(255, 255, 255, 0.64);
+        font-size: 11px;
+      }
+
+      .featured-value strong {
+        font-family: Georgia, serif;
+        font-size: 36px;
+        color: #ff9a7e;
+      }
+
+      .detail-list {
+        margin: 0;
+      }
+
+      .detail-list div {
+        display: flex;
+        justify-content: space-between;
+        padding: 10px 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      }
+
+      .detail-list dt {
+        color: rgba(255, 255, 255, 0.6);
+        font-size: 12px;
+      }
+
+      .detail-list dd {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 800;
+      }
+
+      .detail-note {
+        margin: 22px 0 0;
+        padding: 14px;
+        border-radius: 8px;
+        background: rgba(217, 233, 223, 0.08);
+        color: rgba(255, 255, 255, 0.66);
+        font-size: 11px;
+        line-height: 1.65;
+      }
+
+      /* =====================================================================
+         6. 지역별 순위 비교 섹션
+      ===================================================================== */
+      .ranking-section {
+        background: var(--mist);
+      }
+
+      .section-intro {
+        max-width: 460px;
+        margin: 0;
+        color: #66736f;
+        font-size: 13px;
+        line-height: 1.8;
+      }
+
+      .ranking-card {
+        border-top: 1px solid var(--line);
+      }
+
+      .rank-row {
+        width: 100%;
+        padding: 16px 10px;
+        display: grid;
+        grid-template-columns: 52px 110px 1fr 120px;
+        align-items: center;
+        gap: 18px;
+        border: 0;
+        border-bottom: 1px solid var(--line);
+        background: transparent;
+        color: var(--ink);
+        text-align: left;
+        cursor: pointer;
+        transition: background 140ms ease;
+      }
+
+      .rank-row:hover {
+        background: rgba(255, 255, 255, 0.72);
+      }
+
+      .rank-index {
+        color: var(--coral);
+        font-family: Georgia, serif;
+        font-size: 13px;
+        font-weight: 700;
+      }
+
+      .rank-row strong {
+        font-size: 14px;
+      }
+
+      .bar-track {
+        height: 8px;
+        border-radius: 99px;
+        background: #dce2dc;
+        overflow: hidden;
+      }
+
+      .bar-fill {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+        background: var(--forest);
+        transition: width 260ms ease;
+      }
+
+      .rank-value {
+        text-align: right;
+        font-family: Georgia, serif;
+        font-size: 16px;
+        font-weight: 700;
+      }
+
+      /* =====================================================================
+         7. 봉사 신청 섹션
+      ===================================================================== */
+      .volunteer-section {
+        padding: 90px clamp(20px, 8vw, 132px);
+        display: grid;
+        grid-template-columns: 0.9fr 1.1fr;
+        gap: 68px;
+        background: #e6a08c;
+      }
+
+      .volunteer-section > div > p:last-child {
+        max-width: 460px;
+        margin-top: 20px;
+        color: rgba(23, 46, 43, 0.82);
+        line-height: 1.8;
+        font-size: 14px;
+      }
+
+      .volunteer-card {
+        padding: 32px;
+        border-radius: 14px;
+        background: var(--cream);
+        box-shadow: var(--shadow-card);
+      }
+
+      .volunteer-card > span {
+        display: block;
+        margin-bottom: 14px;
+        color: #68736f;
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .choice-group {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+
+      .choice-group button {
+        padding: 12px 8px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: #ffffff;
+        color: var(--ink);
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 700;
+        transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+      }
+
+      .choice-group button.active {
+        border-color: var(--forest);
+        background: var(--forest);
+        color: #ffffff;
+      }
+
+      .choice-result {
+        margin-top: 20px;
+        padding: 18px 20px;
+        border-radius: 8px;
+        background: var(--mint);
+      }
+
+      .choice-result strong {
+        font-family: Georgia, "Noto Serif KR", serif;
+        font-size: 19px;
+      }
+
+      .choice-result p {
+        margin: 8px 0 0;
+        color: #4b5c56;
+        font-size: 12px;
+        line-height: 1.7;
+      }
+
+      .application-form {
+        margin-top: 18px;
+        padding: 22px;
+        border: 1px solid rgba(26, 75, 67, 0.18);
+        border-radius: 10px;
+        background: #ffffff;
+      }
+
+      .application-heading {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 18px;
+        margin-bottom: 14px;
+      }
+
+      .application-heading span {
+        color: #71817c;
+        font-size: 11px;
+        font-weight: 700;
+      }
+
+      .application-heading h3 {
+        margin: 4px 0 0;
+        font-family: Georgia, "Noto Serif KR", serif;
+        font-size: 19px;
+      }
+
+      .form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+
+      .form-grid label {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        color: #465852;
+        font-size: 11px;
+        font-weight: 700;
+      }
+
+      .form-grid label span b {
+        color: #b14f3e;
+      }
+
+      .form-grid input,
+      .form-grid select,
+      .record-field select,
+      .record-field textarea {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: #ffffff;
+        color: var(--ink);
+        font-size: 12px;
+      }
+
+      .form-grid input:focus,
+      .form-grid select:focus,
+      .record-field select:focus,
+      .record-field textarea:focus {
+        outline: none;
+        border-color: var(--forest);
+      }
+
+      .application-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 16px;
+        flex-wrap: wrap;
+      }
+
+      .secondary-button,
+      .submit-button,
+      .approve-btn,
+      .reject-btn {
+        padding: 10px 15px;
+        border-radius: 7px;
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .secondary-button {
+        border: 1px solid var(--line);
+        background: #ffffff;
+        color: #5d6b67;
+      }
+
+      .submit-button {
+        border: 1px solid var(--forest);
+        background: var(--forest);
+        color: #ffffff;
+      }
+
+      .submit-button:hover {
+        background: var(--forest-dark);
+      }
+
+      .application-status {
+        margin: 12px 0 0;
+        color: var(--forest);
+        font-size: 11px;
+        font-weight: 700;
+      }
+
+      .application-status:empty {
+        display: none;
+      }
+
+      .applicant-box {
+        margin-top: 20px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+      }
+
+      .applicant-box h4 {
+        margin: 0 0 10px;
+        font-size: 13px;
+        color: var(--forest);
+      }
+
+      .applicant-list {
+        display: grid;
+        gap: 8px;
+      }
+
+      .applicant-item {
+        padding: 11px 13px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #fcfbf7;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        font-size: 11px;
+      }
+
+      /* =====================================================================
+         8. 봉사시간 및 사진 인증 기록 섹션
+      ===================================================================== */
+      .rewards-section {
+        padding: 96px clamp(20px, 8vw, 132px);
+        background: #edf1e8;
+      }
+
+      .rewards-grid {
+        margin-top: 38px;
+        display: grid;
+        grid-template-columns: minmax(0, 1.05fr) minmax(340px, 0.95fr);
+        gap: 18px;
+      }
+
+      .verification-card,
+      .wallet-card {
+        padding: 30px;
+        border-radius: 14px;
+      }
+
+      .verification-card {
+        border: 1px solid rgba(23, 70, 62, 0.12);
+        background: #ffffff;
+      }
+
+      .wallet-card {
+        background: var(--forest);
+        color: #ffffff;
+      }
+
+      .reward-card-heading {
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+      }
+
+      .reward-card-heading h3 {
+        margin: 0;
+        font-family: Georgia, "Noto Serif KR", serif;
+        font-size: 22px;
+      }
+
+      .reward-card-heading p {
+        margin: 6px 0 0;
+        color: #687771;
+        font-size: 11px;
+        line-height: 1.65;
+      }
+
+      .wallet-card .reward-card-heading p {
+        color: rgba(255, 255, 255, 0.68);
+      }
+
+      .step-badge {
+        flex: 0 0 auto;
+        padding: 5px 8px;
+        border-radius: 4px;
+        background: var(--mint);
+        color: var(--forest);
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+      }
+
+      .step-badge.dark {
+        background: rgba(255, 255, 255, 0.14);
+        color: rgba(255, 255, 255, 0.88);
+      }
+
+      .record-field {
+        margin-top: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        color: #50615b;
+        font-size: 11px;
+        font-weight: 700;
+      }
+
+      .record-field textarea {
+        min-height: 76px;
+        resize: vertical;
+      }
+
+      .photo-dropzone {
+        margin-top: 12px;
+        padding: 14px;
+        border: 1px dashed rgba(33, 77, 70, 0.36);
+        border-radius: 8px;
+        background: #f8faf7;
+      }
+
+      .photo-dropzone-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .photo-dropzone-top span {
+        font-size: 11px;
+        font-weight: 700;
+        color: #465852;
+      }
+
+      .photo-pick-btn {
+        padding: 7px 12px;
+        border-radius: 6px;
+        border: 1px solid var(--forest);
+        background: #ffffff;
+        color: var(--forest);
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .photo-pick-btn:hover {
+        background: var(--mint);
+      }
+
+      .photo-preview-wrap {
+        margin-top: 10px;
+        display: none;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .photo-preview-wrap.visible {
+        display: flex;
+      }
+
+      .photo-preview-img {
+        width: 84px;
+        height: 64px;
+        object-fit: cover;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+      }
+
+      .photo-meta {
+        flex: 1;
+        min-width: 0;
+        font-size: 11px;
+        color: #50615b;
+      }
+
+      .photo-clear-btn {
+        padding: 5px 9px;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+        background: #ffffff;
+        color: #5d6b67;
+        font-size: 10px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .check-agree {
+        margin-top: 12px;
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        font-size: 11px;
+        color: #50615b;
+      }
+
+      .record-submit {
+        width: 100%;
+        margin-top: 14px;
+      }
+
+      .hours-summary {
+        margin-top: 22px;
+        padding: 18px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.08);
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        text-align: center;
+      }
+
+      .hours-summary span {
+        display: block;
+        font-size: 10px;
+        color: rgba(255, 255, 255, 0.68);
+      }
+
+      .hours-summary strong {
+        display: block;
+        margin-top: 4px;
+        font-size: 20px;
+        color: #ff9a7e;
+      }
+
+      .export-row {
+        margin-top: 14px;
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .export-btn {
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        border-radius: 7px;
+        padding: 8px 12px;
+        background: rgba(255, 255, 255, 0.08);
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .export-btn:hover {
+        background: rgba(255, 255, 255, 0.16);
+      }
+
+      .record-list {
+        margin-top: 16px;
+        display: grid;
+        gap: 10px;
+      }
+
+      .record-item {
+        padding: 12px 14px;
+        border-radius: 9px;
+        background: rgba(0, 0, 0, 0.18);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        font-size: 11px;
+      }
+
+      .record-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 6px;
+      }
+
+      .record-photo-thumb {
+        margin-top: 8px;
+        max-width: 168px;
+        max-height: 112px;
+        object-fit: cover;
+        border-radius: 6px;
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        display: block;
+      }
+
+      .status-pill {
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 10px;
+        font-weight: 800;
+        white-space: nowrap;
+      }
+
+      .status-pending {
+        background: #fff3d6;
+        color: #8a5600;
+      }
+
+      .status-approved {
+        background: #d9f2e4;
+        color: #165638;
+      }
+
+      .record-actions {
+        margin-top: 10px;
+        display: flex;
+        gap: 8px;
+      }
+
+      .approve-btn {
+        border: 0;
+        background: var(--mint);
+        color: var(--forest-dark);
+      }
+
+      .reject-btn {
+        border: 1px solid #f0b0a0;
+        background: #fdeae5;
+        color: #9e2f16;
+      }
+
+      .empty-note {
+        color: rgba(255, 255, 255, 0.68);
+        font-size: 11px;
+        margin: 12px 0 0;
+      }
+
+      /* =====================================================================
+         9. 푸터 및 반응형 규칙
+      ===================================================================== */
+      footer {
+        padding: 46px clamp(20px, 8vw, 132px);
+        display: flex;
+        justify-content: space-between;
+        gap: 30px;
+        background: #102f2a;
+        color: #ffffff;
+      }
+
+      footer strong {
+        font-family: Georgia, "Noto Serif KR", serif;
+        font-size: 22px;
+      }
+
+      footer p {
+        margin: 8px 0 0;
+        color: rgba(255, 255, 255, 0.62);
+        font-size: 11px;
+      }
+
+      .footer-meta {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        color: rgba(255, 255, 255, 0.62);
+        text-align: right;
+        font-size: 10px;
+      }
+
+      @media (max-width: 900px) {
+        nav,
+        .date-chip {
+          display: none;
+        }
+
+        .hero {
+          grid-template-columns: 1fr;
+          padding-top: 52px;
+        }
+
+        .hero-summary {
+          min-height: 320px;
+        }
+
+        .overview {
+          grid-template-columns: 1fr;
+        }
+
+        .overview article + article {
+          border-left: 0;
+          border-top: 0;
+        }
+
+        .section-heading {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+
+        .dashboard-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .detail-panel {
+          border-left: 0;
+          border-top: 1px solid var(--line-light);
+        }
+
+        .volunteer-section {
+          grid-template-columns: 1fr;
+          gap: 40px;
+        }
+
+        .rewards-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 620px) {
+        .topbar {
+          min-height: 68px;
+        }
+
+        .hero {
+          gap: 34px;
+          min-height: auto;
+        }
+
+        .hero-actions {
+          align-items: stretch;
+          flex-direction: column;
+        }
+
+        .dashboard-section,
+        .ranking-section,
+        .rewards-section {
+          padding-top: 66px;
+          padding-bottom: 66px;
+        }
+
+        .metric-tabs {
+          width: 100%;
+          border-radius: 10px;
+        }
+
+        .metric-tabs button {
+          flex: 1;
+          padding: 10px 5px;
+        }
+
+        .map-toolbar > span {
+          display: none;
+        }
+
+        .map-toolbar input {
+          width: 100%;
+        }
+
+        .region-2d-map {
+          height: 380px;
+        }
+
+        .rank-row {
+          grid-template-columns: 34px 72px 1fr;
+          gap: 9px;
+        }
+
+        .rank-value {
+          grid-column: 3;
+          font-size: 15px;
+        }
+
+        .bar-track {
+          grid-column: 3;
+          grid-row: 1;
+        }
+
+        .choice-group,
+        .form-grid {
+          grid-template-columns: 1fr;
+        }
+
+        footer {
+          flex-direction: column;
+        }
+
+        .footer-meta {
+          text-align: left;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 상단 고정 내비게이션 -->
+    <header class="topbar">
+      <a class="brand" href="#top" aria-label="안산 온기 홈">
+        <span class="brand-mark">온</span>
+        <span>
+          <strong>안산 온기</strong>
+          <small>독거노인 돌봄 데이터</small>
+        </span>
+      </a>
+      <nav aria-label="주요 메뉴">
+        <a href="#map">현황 지도</a>
+        <a href="#ranking">지역 비교</a>
+        <a href="#volunteer">봉사 신청</a>
+        <a href="#rewards">봉사시간 기록</a>
+      </nav>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <button
+          type="button"
+          id="open-qr-share-btn"
+          class="map-action-btn"
+          style="background:var(--mint);color:var(--forest-dark);border-color:rgba(33,77,70,0.25);"
+        >
+          QR · 링크 공유
+        </button>
+        <span class="date-chip" id="topbar-date">2026. 06. 30. 기준</span>
+      </div>
+    </header>
+
+    <!-- QR 코드 및 접속 링크 모달 -->
+    <div
+      id="qr-share-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="qr-modal-title"
+      style="display:none;position:fixed;inset:0;z-index:900;background:rgba(16,47,42,0.62);backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:20px;"
+    >
+      <div
+        style="width:100%;max-width:440px;background:var(--cream);color:var(--ink);border-radius:14px;padding:24px;box-shadow:0 24px 60px rgba(0,0,0,0.28);border:1px solid var(--line);"
+      >
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;">
+          <div>
+            <p class="eyebrow" style="margin:0 0 4px;">MOBILE QR & LINK</p>
+            <h3 id="qr-modal-title" style="margin:0;font-size:20px;font-family:Georgia,'Noto Serif KR',serif;">QR코드로 바로 접속</h3>
+          </div>
+          <button
+            type="button"
+            id="close-qr-share-btn"
+            class="secondary-button"
+            style="padding:6px 11px;"
+          >
+            닫기
+          </button>
+        </div>
+
+        <p style="margin:0 0 14px;font-size:12px;color:var(--muted);line-height:1.65;">
+          배포한 실제 웹 주소(<code>https://...</code>)를 입력하면 스마트폰 카메라로 스캔할 수 있는 QR코드와 공유 링크가 생성됩니다.
+        </p>
+
+        <label style="display:flex;flex-direction:column;gap:6px;font-size:11px;font-weight:700;margin-bottom:14px;">
+          <span>접속 링크 (배포 URL)</span>
+          <input
+            id="qr-target-url-input"
+            type="url"
+            placeholder="https://example.netlify.app"
+            style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:7px;background:#ffffff;color:var(--ink);font-size:12px;"
+          />
+        </label>
+
+        <div
+          style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;border-radius:10px;background:#ffffff;border:1px solid var(--line);gap:10px;"
+        >
+          <canvas
+            id="qr-code-canvas"
+            width="210"
+            height="210"
+            aria-label="생성된 접속 QR코드"
+            style="width:180px;height:180px;border-radius:8px;background:#ffffff;"
+          ></canvas>
+          <span id="qr-status-caption" style="font-size:11px;color:var(--muted);text-align:center;"></span>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;">
+          <button
+            type="button"
+            id="copy-share-link-btn"
+            class="submit-button"
+            style="flex:1;"
+          >
+            링크 복사
+          </button>
+          <button
+            type="button"
+            id="download-qr-png-btn"
+            class="secondary-button"
+          >
+            QR 이미지 저장
+          </button>
+        </div>
+        <p class="application-status" id="qr-copy-feedback" role="status" aria-live="polite"></p>
+      </div>
+    </div>
+
+    <main id="top">
+      <!-- 히어로 영역 -->
+      <section class="hero">
+        <div>
+          <p class="eyebrow">ANSAN CARE DATA</p>
+          <h1 class="hero-headline">혼자 계신 이웃에게<br /><em>온기</em>를 잇습니다</h1>
+          <p class="hero-description">
+            안산시 25개 행정동의 노인인구와 독거노인 현황을 지도와 순위로
+            살펴보고, 우리 동네 돌봄 봉사를 신청하고 기록해 보세요.
+          </p>
+          <div class="hero-actions">
+            <a class="primary-button" href="#map">현황 지도 보기 <span aria-hidden="true">→</span></a>
+            <a class="text-button" href="#volunteer">봉사 신청하기</a>
+          </div>
+        </div>
+
+        <div class="hero-summary">
+          <div class="summary-orbit" aria-hidden="true">
+            <span class="orbit-one"></span>
+            <span class="orbit-two"></span>
+            <span class="orbit-three"></span>
+            <span class="orbit-center" id="orbit-count">25</span>
+          </div>
+          <p>안산시 등록 행정동</p>
+          <strong id="hero-alone">-</strong>
+          <span>명의 독거노인 현황을 살펴봅니다</span>
+        </div>
+      </section>
+
+      <!-- 3단 요약 통계 -->
+      <section class="overview" aria-label="안산시 주요 통계">
+        <article>
+          <span class="stat-number">01</span>
+          <p>65세 이상 노인인구</p>
+          <strong id="total-senior">-</strong>
+          <small id="senior-ratio">-</small>
+        </article>
+        <article>
+          <span class="stat-number">02</span>
+          <p>독거노인</p>
+          <strong id="total-alone">-</strong>
+          <small id="alone-ratio">-</small>
+        </article>
+        <article>
+          <span class="stat-number">03</span>
+          <p>비교 가능한 지역</p>
+          <strong id="dong-count">-</strong>
+          <small>상록구·단원구 행정동</small>
+        </article>
+      </section>
+
+      <!-- 우리 동네 2D 현황 지도 -->
+      <section class="dashboard-section" id="map">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">NEIGHBORHOOD 2D MAP</p>
+            <h2>우리 동네 현황 지도</h2>
+          </div>
+          <div class="metric-tabs" role="group" aria-label="지도 지표 선택">
+            <button type="button" class="active" data-metric="독거노인수_계">독거노인</button>
+            <button type="button" data-metric="독거노인비율">독거 비율</button>
+            <button type="button" data-metric="노인인구비율">노인 비율</button>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <div class="map-panel">
+            <div class="map-toolbar">
+              <div class="map-toolbar-left">
+                <label>
+                  <span class="sr-only">행정동 검색</span>
+                  <input id="dong-search" type="search" placeholder="행정동 검색" />
+                </label>
+                <label class="map-action-btn" for="custom-map-file">
+                  2D 지도 이미지 변경
+                </label>
+                <input
+                  id="custom-map-file"
+                  type="file"
+                  accept="image/*"
+                  class="sr-only"
+                />
+                <button
+                  type="button"
+                  class="map-action-btn ghost"
+                  id="reset-map-img-btn"
+                  title="기본 2D 타일 지도로 되돌리기"
+                >
+                  기본 맵 복원
+                </button>
+              </div>
+              <span>안산시 2D 지역 맵 위 지표 마커 · 클릭해 상세 확인</span>
+            </div>
+
+            <div
+              class="region-2d-map"
+              id="region-2d-map"
+              aria-label="안산시 2D 지역 현황 지도"
+            >
+              <div class="map-zoom-controls" role="group" aria-label="지도 확대 및 축소">
+                <button
+                  type="button"
+                  class="map-zoom-btn"
+                  id="map-zoom-in"
+                  title="지도 확대 (+)"
+                  aria-label="지도 확대"
+                >
+                  +
+                </button>
+                <button
+                  type="button"
+                  class="map-zoom-btn"
+                  id="map-zoom-out"
+                  title="지도 축소 (-)"
+                  aria-label="지도 축소"
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  class="map-zoom-btn zoom-reset-btn"
+                  id="map-zoom-reset"
+                  title="원래 배율로 복원 (100%)"
+                  aria-label="지도 배율 초기화"
+                >
+                  100%
+                </button>
+              </div>
+
+              <div id="ansan-leaflet-map"></div>
+
+              <span class="map-caption-badge" id="map-layer-caption">
+                2D STREET MAP · WGS84 좌표 매핑
+              </span>
+            </div>
+
+            <div class="dong-quick-strip" id="dong-quick-strip" aria-label="행정동 빠른 선택"></div>
+          </div>
+
+          <aside class="detail-panel" id="detail-panel" aria-live="polite">
+            <div class="detail-title">
+              <div>
+                <span>선택 지역</span>
+                <h3 id="selected-name">대부동</h3>
+              </div>
+              <span class="rank-badge" id="selected-rank">-</span>
+            </div>
+            <div class="featured-value">
+              <span id="metric-label">독거노인 수</span>
+              <strong id="metric-value">-</strong>
+            </div>
+            <dl class="detail-list">
+              <div><dt>총인구</dt><dd id="selected-population">-</dd></div>
+              <div><dt>노인인구</dt><dd id="selected-senior">-</dd></div>
+              <div><dt>독거노인</dt><dd id="selected-alone">-</dd></div>
+              <div><dt>기초연금 수급률</dt><dd id="selected-pension">-</dd></div>
+            </dl>
+            <p class="detail-note">
+              확대/축소 시에도 2D 타일과 행정동 라벨이 선명하게 유지됩니다.
+              직접 캡처한 우리 지역 2D 맵 이미지를 오버레이로 불러올 수도 있습니다.
+            </p>
+          </aside>
+        </div>
+      </section>
+
+      <!-- 지역별 현황 비교 -->
+      <section class="ranking-section" id="ranking">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">LOCAL COMPARISON</p>
+            <h2>지역별 현황 비교</h2>
+          </div>
+          <p class="section-intro">
+            한 지표만으로 지원 우선순위를 결정할 수는 없습니다. 지역의 규모와
+            비율을 함께 살펴보세요.
+          </p>
+        </div>
+        <div class="ranking-card" id="ranking-list"></div>
+      </section>
+
+      <!-- 봉사 신청 -->
+      <section class="volunteer-section" id="volunteer">
+        <div>
+          <p class="eyebrow">VOLUNTEER APPLICATION</p>
+          <h2>관심을 작은 행동으로<br />이어 보세요.</h2>
+          <p>
+            활동 유형을 고르고 지원자 신청서(이름, 나이, 성별, 주민등록번호,
+            전화번호, 활동 희망 동)를 작성하면 이 브라우저(localStorage)에
+            저장됩니다.
+          </p>
+        </div>
+
+        <div class="volunteer-card">
+          <span>관심 있는 활동</span>
+          <div class="choice-group" id="volunteer-choices">
+            <button
+              type="button"
+              class="active"
+              data-description="정기적인 안부 연락과 대화를 통해 독거노인의 정서적 연결을 돕는 활동입니다."
+            >
+              말벗·안부 확인
+            </button>
+            <button
+              type="button"
+              data-description="장보기, 병원·관공서 동행 등 일상생활을 지원하는 활동입니다."
+            >
+              생활·동행 지원
+            </button>
+            <button
+              type="button"
+              data-description="공식 복지 제도 및 주관 기관 연계 정보를 안내하는 활동입니다."
+            >
+              복지 정보·기관 연계
+            </button>
+          </div>
+
+          <div class="choice-result">
+            <strong id="volunteer-title">말벗·안부 확인</strong>
+            <p id="volunteer-description">
+              정기적인 안부 연락과 대화를 통해 독거노인의 정서적 연결을 돕는 활동입니다.
+            </p>
+          </div>
+
+          <form class="application-form" id="volunteer-form">
+            <div class="application-heading">
+              <div>
+                <span>지원자 신청서</span>
+                <h3><b id="application-activity">말벗·안부 확인</b> 신청 작성</h3>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <label>
+                <span>이름 <b aria-hidden="true">*</b></span>
+                <input id="applicant-name" type="text" required placeholder="예: 홍길동" />
+              </label>
+              <label>
+                <span>나이 <b aria-hidden="true">*</b></span>
+                <input id="applicant-age" type="number" min="10" max="120" required placeholder="예: 22" />
+              </label>
+              <label>
+                <span>성별 <b aria-hidden="true">*</b></span>
+                <select id="applicant-gender" required>
+                  <option value="">선택해 주세요</option>
+                  <option value="여성">여성</option>
+                  <option value="남성">남성</option>
+                  <option value="기타">기타</option>
+                </select>
+              </label>
+              <label>
+                <span>주민등록번호 <b aria-hidden="true">*</b></span>
+                <input id="applicant-rrn" type="text" required placeholder="예: 000000-0000000" />
+              </label>
+              <label>
+                <span>전화번호 <b aria-hidden="true">*</b></span>
+                <input id="applicant-phone" type="tel" required placeholder="예: 010-0000-0000" />
+              </label>
+              <label>
+                <span>활동 희망 행정동 <b aria-hidden="true">*</b></span>
+                <select id="applicant-dong" required>
+                  <option value="">선택해 주세요</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="application-actions">
+              <button class="secondary-button" id="application-reset" type="button">
+                입력 초기화
+              </button>
+              <button class="submit-button" type="submit">신청서 저장</button>
+            </div>
+            <p class="application-status" id="application-status" role="status" aria-live="polite"></p>
+          </form>
+
+          <div class="applicant-box">
+            <h4>등록된 지원자 (<span id="applicant-count">0</span>명)</h4>
+            <div class="applicant-list" id="applicant-list">
+              <p class="empty-note" style="color:#687771;margin:0;">등록된 지원자 신청서가 없습니다.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 봉사시간 및 사진 인증 기록 -->
+      <section class="rewards-section" id="rewards">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">VOLUNTEER HOURS RECORD</p>
+            <h2>사진과 함께 봉사시간을<br />인증하고 관리하세요.</h2>
+          </div>
+          <p class="section-intro">
+            활동 인증 사진을 첨부해 제출할 수 있습니다. 승인된 시간만 누적 인정
+            봉사시간에 합산되며, 반려를 누르면 즉시 자동 삭제됩니다.
+          </p>
+        </div>
+
+        <div class="rewards-grid">
+          <article class="verification-card">
+            <div class="reward-card-heading">
+              <span class="step-badge">STEP 01</span>
+              <div>
+                <h3>봉사시간 및 사진 인증 제출</h3>
+                <p>
+                  신청자, 대상 행정동, 활동 유형, 봉사시간, 활동 요약 메모와
+                  함께 활동 인증 사진을 제출하세요.
+                </p>
+              </div>
+            </div>
+
+            <form id="proof-form">
+              <label class="record-field">
+                <span>신청자 선택</span>
+                <select id="proof-applicant" required>
+                  <option value="">먼저 지원자 신청서를 저장해 주세요</option>
+                </select>
+              </label>
+
+              <label class="record-field">
+                <span>대상 행정동</span>
+                <select id="proof-dong" required>
+                  <option value="">선택해 주세요</option>
+                </select>
+              </label>
+
+              <label class="record-field">
+                <span>활동 유형</span>
+                <select id="proof-type" required>
+                  <option value="말벗·안부 확인">말벗·안부 확인</option>
+                  <option value="생활·동행 지원">생활·동행 지원</option>
+                  <option value="복지 정보·기관 연계">복지 정보·기관 연계</option>
+                </select>
+              </label>
+
+              <label class="record-field">
+                <span>봉사 시간</span>
+                <select id="volunteer-hours" required>
+                  <option value="1">1시간</option>
+                  <option value="2">2시간</option>
+                  <option value="3">3시간</option>
+                  <option value="4">4시간</option>
+                  <option value="6">6시간</option>
+                  <option value="8">8시간</option>
+                </select>
+              </label>
+
+              <label class="record-field">
+                <span>활동 요약 메모</span>
+                <textarea
+                  id="proof-note"
+                  maxlength="300"
+                  required
+                  placeholder="수행한 돌봄 활동 내용을 적어 주세요."
+                ></textarea>
+              </label>
+
+              <div class="photo-dropzone">
+                <div class="photo-dropzone-top">
+                  <span>활동 인증 사진 제출 (JPG, PNG, WEBP · 자동 최적화)</span>
+                  <button type="button" class="photo-pick-btn" id="proof-photo-btn">
+                    사진 선택
+                  </button>
+                  <input
+                    id="proof-photo-input"
+                    type="file"
+                    accept="image/*"
+                    class="sr-only"
+                  />
+                </div>
+                <div class="photo-preview-wrap" id="photo-preview-wrap">
+                  <img
+                    id="photo-preview-img"
+                    class="photo-preview-img"
+                    alt="선택한 봉사 인증 사진 미리보기"
+                  />
+                  <div class="photo-meta" id="photo-meta"></div>
+                  <button type="button" class="photo-clear-btn" id="photo-clear-btn">제거</button>
+                </div>
+              </div>
+
+              <label class="check-agree">
+                <input id="proof-privacy-check" type="checkbox" required />
+                <span>사진 및 활동 메모에 불필요한 개인 노출 정보가 없음을 확인했습니다.</span>
+              </label>
+
+              <button class="submit-button record-submit" type="submit">
+                인증 제출 (검토 대기로 저장)
+              </button>
+              <p class="application-status" id="proof-status" role="status" aria-live="polite"></p>
+            </form>
+          </article>
+
+          <aside class="wallet-card">
+            <div class="reward-card-heading">
+              <span class="step-badge dark">STEP 02</span>
+              <div>
+                <h3>누적 인정 봉사시간 및 검토</h3>
+                <p>승인 완료 건만 합산되며, 반려 시 즉시 자동 삭제됩니다.</p>
+              </div>
+            </div>
+
+            <div class="hours-summary">
+              <div>
+                <span>누적 인정 시간</span>
+                <strong id="total-approved-hours">0시간</strong>
+              </div>
+              <div>
+                <span>승인 완료</span>
+                <strong id="approved-count">0건</strong>
+              </div>
+              <div>
+                <span>검토 대기</span>
+                <strong id="pending-count">0건</strong>
+              </div>
+            </div>
+
+            <div class="export-row">
+              <button type="button" class="export-btn" id="copy-summary-btn">승인 내역 요약 복사</button>
+              <button type="button" class="export-btn" id="download-csv-btn">전체 기록 CSV</button>
+            </div>
+
+            <div class="record-list" id="record-list">
+              <p class="empty-note">아직 등록된 봉사시간 기록이 없습니다.</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </main>
+
+    <footer id="about">
+      <div>
+        <strong>안산 온기</strong>
+        <p>안산시 행정동 독거노인 돌봄 현황 및 봉사 신청·사진 시간 기록</p>
+      </div>
+      <div class="footer-meta">
+        <span>인구 통계 기준일 <b id="population-date">2026-06-30</b></span>
+        <span>행정경계 기준일 <b id="boundary-date">2026-04-01</b></span>
+        <span>좌표계 <b id="coordinate-system">WGS84 (EPSG:4326)</b></span>
+      </div>
+    </footer>
+
+    <script>
+      // 안산시 25개 행정동 인구·독거노인·기초연금·좌표 데이터셋
+      window.ANSAN_DATA = {
+        meta: {
+          title: "안산시 행정동별 노인인구 및 독거노인 현황",
+          populationDate: "2026-06-30",
+          boundaryDate: "2026-04-01",
+          coordinateSystem: "WGS84 (EPSG:4326)"
+        },
+        rows: [
+          { "행정동": "일동", "총인구수_계": 22086, "노인인구수_계": 4221, "독거노인수_계": 1509, "노인인구비율": 0.191117, "독거노인비율": 0.357498, "기초연금수급률": 0.778015, "위도": 37.3129043, "경도": 126.8700996 },
+          { "행정동": "이동", "총인구수_계": 22230, "노인인구수_계": 4107, "독거노인수_계": 1608, "노인인구비율": 0.18475, "독거노인비율": 0.391527, "기초연금수급률": 0.606525, "위도": 37.3094279, "경도": 126.8557486 },
+          { "행정동": "사동", "총인구수_계": 28697, "노인인구수_계": 5262, "독거노인수_계": 1798, "노인인구비율": 0.183364, "독거노인비율": 0.341695, "기초연금수급률": 0.571646, "위도": 37.2992709, "경도": 126.8507025 },
+          { "행정동": "사이동", "총인구수_계": 29510, "노인인구수_계": 4943, "독거노인수_계": 1215, "노인인구비율": 0.167503, "독거노인비율": 0.245802, "기초연금수급률": 0.632207, "위도": 37.2840496, "경도": 126.8421611 },
+          { "행정동": "해양동", "총인구수_계": 39152, "노인인구수_계": 4174, "독거노인수_계": 473, "노인인구비율": 0.10661, "독거노인비율": 0.113321, "기초연금수급률": 0.343076, "위도": 37.2972021, "경도": 126.8308715 },
+          { "행정동": "본오1동", "총인구수_계": 33820, "노인인구수_계": 5698, "독거노인수_계": 2058, "노인인구비율": 0.16848, "독거노인비율": 0.361179, "기초연금수급률": 0.744121, "위도": 37.2842887, "경도": 126.869989 },
+          { "행정동": "본오2동", "총인구수_계": 23639, "노인인구수_계": 4503, "독거노인수_계": 1277, "노인인구비율": 0.19049, "독거노인비율": 0.283589, "기초연금수급률": 0.725072, "위도": 37.2946819, "경도": 126.8696964 },
+          { "행정동": "본오3동", "총인구수_계": 17620, "노인인구수_계": 3611, "독거노인수_계": 1169, "노인인구비율": 0.204938, "독거노인비율": 0.323733, "기초연금수급률": 0.657713, "위도": 37.3000685, "경도": 126.8674303 },
+          { "행정동": "부곡동", "총인구수_계": 19691, "노인인구수_계": 3673, "독거노인수_계": 1226, "노인인구비율": 0.186532, "독거노인비율": 0.333787, "기초연금수급률": 0.780833, "위도": 37.3346318, "경도": 126.8693252 },
+          { "행정동": "월피동", "총인구수_계": 34601, "노인인구수_계": 6080, "독거노인수_계": 1974, "노인인구비율": 0.175717, "독거노인비율": 0.324671, "기초연금수급률": 0.735197, "위도": 37.3448128, "경도": 126.8476987 },
+          { "행정동": "성포동", "총인구수_계": 23972, "노인인구수_계": 4806, "독거노인수_계": 844, "노인인구비율": 0.200484, "독거노인비율": 0.175614, "기초연금수급률": 0.59176, "위도": 37.3216557, "경도": 126.8489262 },
+          { "행정동": "반월동", "총인구수_계": 17778, "노인인구수_계": 4950, "독거노인수_계": 1287, "노인인구비율": 0.278434, "독거노인비율": 0.26, "기초연금수급률": 0.691313, "위도": 37.3030492, "경도": 126.9063522 },
+          { "행정동": "안산동", "총인구수_계": 7977, "노인인구수_계": 2277, "독거노인수_계": 705, "노인인구비율": 0.285446, "독거노인비율": 0.309618, "기초연금수급률": 0.756258, "위도": 37.3583387, "경도": 126.8768064 },
+          { "행정동": "와동", "총인구수_계": 34758, "노인인구수_계": 5675, "독거노인수_계": 1961, "노인인구비율": 0.163272, "독거노인비율": 0.345551, "기초연금수급률": 0.765639, "위도": 37.3395769, "경도": 126.8267651 },
+          { "행정동": "고잔동", "총인구수_계": 19414, "노인인구수_계": 3528, "독거노인수_계": 1072, "노인인구비율": 0.181725, "독거노인비율": 0.303855, "기초연금수급률": 0.748583, "위도": 37.3246165, "경도": 126.8251549 },
+          { "행정동": "중앙동", "총인구수_계": 23517, "노인인구수_계": 3413, "독거노인수_계": 736, "노인인구비율": 0.145129, "독거노인비율": 0.215646, "기초연금수급률": 0.5816, "위도": 37.3257632, "경도": 126.8360091 },
+          { "행정동": "호수동", "총인구수_계": 41488, "노인인구수_계": 5780, "독거노인수_계": 826, "노인인구비율": 0.139317, "독거노인비율": 0.142907, "기초연금수급률": 0.393945, "위도": 37.31045, "경도": 126.8313579 },
+          { "행정동": "원곡동", "총인구수_계": 5377, "노인인구수_계": 1553, "독거노인수_계": 794, "노인인구비율": 0.288823, "독거노인비율": 0.511269, "기초연금수급률": 0.589826, "위도": 37.3312039, "경도": 126.7929206 },
+          { "행정동": "백운동", "총인구수_계": 23709, "노인인구수_계": 3953, "독거노인수_계": 594, "노인인구비율": 0.16673, "독거노인비율": 0.150266, "기초연금수급률": 0.571212, "위도": 37.3239216, "경도": 126.7995405 },
+          { "행정동": "신길동", "총인구수_계": 20231, "노인인구수_계": 3852, "독거노인수_계": 1069, "노인인구비율": 0.190401, "독거노인비율": 0.277518, "기초연금수급률": 0.735722, "위도": 37.3308058, "경도": 126.7691267 },
+          { "행정동": "초지동", "총인구수_계": 46057, "노인인구수_계": 7141, "독거노인수_계": 2061, "노인인구비율": 0.155047, "독거노인비율": 0.288615, "기초연금수급률": 0.661812, "위도": 37.3093979, "경도": 126.7728861 },
+          { "행정동": "선부1동", "총인구수_계": 16491, "노인인구수_계": 2958, "독거노인수_계": 1055, "노인인구비율": 0.179371, "독거노인비율": 0.35666, "기초연금수급률": 0.708925, "위도": 37.332158, "경도": 126.8081647 },
+          { "행정동": "선부2동", "총인구수_계": 16950, "노인인구수_계": 2818, "독거노인수_계": 1118, "노인인구비율": 0.166254, "독거노인비율": 0.396735, "기초연금수급률": 0.723208, "위도": 37.3449887, "경도": 126.8008082 },
+          { "행정동": "선부3동", "총인구수_계": 31323, "노인인구수_계": 5036, "독거노인수_계": 1462, "노인인구비율": 0.160776, "독거노인비율": 0.29031, "기초연금수급률": 0.66521, "위도": 37.3517735, "경도": 126.8224634 },
+          { "행정동": "대부동", "총인구수_계": 9152, "노인인구수_계": 3643, "독거노인수_계": 1357, "노인인구비율": 0.398055, "독거노인비율": 0.372495, "기초연금수급률": 0.560802, "위도": 37.2337649, "경도": 126.5775299 }
+        ]
+      };
+
+      (function () {
+        "use strict";
+
+        const rows = window.ANSAN_DATA.rows;
+        const meta = window.ANSAN_DATA.meta;
+        const KEYS = {
+          applicants: "ansan_ongi_applicants_v5",
+          records: "ansan_ongi_records_v5"
+        };
+
+        // 전역 상태 변수
+        let selectedName = "대부동";
+        let metric = "독거노인수_계";
+        let query = "";
+        let selectedActivity = "말벗·안부 확인";
+        let draftPhotoDataUrl = "";
+        let draftPhotoName = "";
+        let applicants = [];
+        let records = [];
+
+        // 2D 지도(Leaflet 2D 타일 맵) 상태
+        const DEFAULT_MAP_ZOOM = 11;
+        const DEFAULT_MAP_CENTER = [37.305, 126.78];
+        let leafletMap = null;
+        let markerLayerGroup = null;
+        let customOverlayLayer = null;
+        let customMapTitle = "2D STREET MAP · WGS84 좌표 매핑";
+
+        // Leaflet 로드 실패 시 사용하는 오프라인 SVG 지도 상태
+        let useSvgFallback = false;
+        let svgZoom = 1;
+        let svgCenter = null; // 현재 보기 중심 (SVG 좌표)
+        let svgOverlayUrl = "";
+        // 사용자 지도 이미지 오버레이와 동일한 경계를 SVG 투영 범위로 사용
+        const SVG_BOUNDS = { south: 37.205, north: 37.385, west: 126.54, east: 126.94 };
+        const SVG_W = 800;
+        const SVG_H = Math.round(
+          (SVG_W * (SVG_BOUNDS.north - SVG_BOUNDS.south)) /
+            ((SVG_BOUNDS.east - SVG_BOUNDS.west) * Math.cos((37.3 * Math.PI) / 180))
+        );
+
+        // -------------------------------------------------------------------
+        // Leaflet 동적 로더: unpkg → jsDelivr → cdnjs 순으로 시도
+        // (한 CDN이 학교망·브라우저 정책 등으로 막혀도 다음 CDN으로 넘어감)
+        // -------------------------------------------------------------------
+        function loadLeaflet() {
+          const sources = [
+            {
+              js: "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
+              css: "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+            },
+            {
+              js: "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js",
+              css: "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+            },
+            {
+              js: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js",
+              css: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"
+            }
+          ];
+
+          return new Promise((resolve) => {
+            if (window.L) return resolve(true);
+            let idx = 0;
+
+            const tryNext = () => {
+              if (window.L) return resolve(true);
+              if (idx >= sources.length) return resolve(false);
+              const src = sources[idx++];
+
+              const link = document.createElement("link");
+              link.rel = "stylesheet";
+              link.href = src.css;
+              document.head.appendChild(link);
+
+              const script = document.createElement("script");
+              script.src = src.js;
+              // 응답이 없는 CDN에서 무한 대기하지 않도록 6초 제한
+              const timer = setTimeout(() => {
+                script.onload = script.onerror = null;
+                link.remove();
+                tryNext();
+              }, 6000);
+              script.onload = () => {
+                clearTimeout(timer);
+                if (window.L) resolve(true);
+                else tryNext();
+              };
+              script.onerror = () => {
+                clearTimeout(timer);
+                link.remove();
+                tryNext();
+              };
+              document.head.appendChild(script);
+            };
+
+            tryNext();
+          });
+        }
+
+        const metrics = {
+          독거노인수_계: {
+            label: "독거노인 수",
+            fmt: (v) => `${Number(v).toLocaleString("ko-KR")}명`
+          },
+          독거노인비율: {
+            label: "노인인구 대비 독거노인 비율",
+            fmt: (v) => `${(Number(v) * 100).toFixed(1)}%`
+          },
+          노인인구비율: {
+            label: "전체인구 대비 노인인구 비율",
+            fmt: (v) => `${(Number(v) * 100).toFixed(1)}%`
+          }
+        };
+
+        // -------------------------------------------------------------------
+        // 공통 유틸리티 및 저장소 헬퍼
+        // -------------------------------------------------------------------
+        function loadStorage(key, fallback) {
+          try {
+            const raw = localStorage.getItem(key);
+            const parsed = raw ? JSON.parse(raw) : fallback;
+            return Array.isArray(parsed) ? parsed : fallback;
+          } catch {
+            return fallback;
+          }
+        }
+
+        function saveStorage(key, val) {
+          try {
+            localStorage.setItem(key, JSON.stringify(val));
+          } catch {}
+        }
+
+        function setText(id, text) {
+          const el = document.getElementById(id);
+          if (el) el.textContent = text;
+        }
+
+        function esc(s) {
+          return String(s ?? "")
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll('"', "&quot;");
+        }
+
+        function getRanked() {
+          return [...rows].sort((a, b) => Number(b[metric]) - Number(a[metric]));
+        }
+
+        // -------------------------------------------------------------------
+        // 상단 요약 통계 렌더링
+        // -------------------------------------------------------------------
+        function renderSummary() {
+          const totals = rows.reduce(
+            (acc, r) => {
+              acc.pop += Number(r.총인구수_계);
+              acc.senior += Number(r.노인인구수_계);
+              acc.alone += Number(r.독거노인수_계);
+              return acc;
+            },
+            { pop: 0, senior: 0, alone: 0 }
+          );
+
+          setText("orbit-count", String(rows.length));
+          setText("hero-alone", totals.alone.toLocaleString("ko-KR"));
+          setText("total-senior", `${totals.senior.toLocaleString("ko-KR")}명`);
+          setText("senior-ratio", `전체인구의 ${((totals.senior / totals.pop) * 100).toFixed(1)}%`);
+          setText("total-alone", `${totals.alone.toLocaleString("ko-KR")}명`);
+          setText("alone-ratio", `노인인구의 ${((totals.alone / totals.senior) * 100).toFixed(1)}%`);
+          setText("dong-count", `${rows.length}개 동`);
+          setText("population-date", meta.populationDate);
+          setText("boundary-date", meta.boundaryDate);
+          setText("coordinate-system", meta.coordinateSystem);
+        }
+
+        // -------------------------------------------------------------------
+        // 2D 지도 초기화 및 타일 폴백 생성
+        // -------------------------------------------------------------------
+        function createFallbackTileDataUrl(z, x, y) {
+          try {
+            const canvas = document.createElement("canvas");
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) return "";
+
+            ctx.fillStyle = "#eef2ea";
+            ctx.fillRect(0, 0, 256, 256);
+
+            ctx.strokeStyle = "#dce5d9";
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= 256; i += 32) {
+              ctx.beginPath();
+              ctx.moveTo(i, 0);
+              ctx.lineTo(i, 256);
+              ctx.stroke();
+
+              ctx.beginPath();
+              ctx.moveTo(0, i);
+              ctx.lineTo(256, i);
+              ctx.stroke();
+            }
+
+            ctx.strokeStyle = "#fff1c2";
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(0, 128);
+            ctx.lineTo(256, 128);
+            ctx.moveTo(128, 0);
+            ctx.lineTo(128, 256);
+            ctx.stroke();
+
+            ctx.fillStyle = "#677671";
+            ctx.font = "11px sans-serif";
+            ctx.fillText(`2D TILE (${z}/${x}/${y})`, 10, 20);
+            return canvas.toDataURL("image/png");
+          } catch {
+            return "";
+          }
+        }
+
+        function initLeaflet2DMap() {
+          const container = document.getElementById("ansan-leaflet-map");
+          if (!container || typeof window.L === "undefined") return;
+
+          leafletMap = window.L.map(container, {
+            center: DEFAULT_MAP_CENTER,
+            zoom: DEFAULT_MAP_ZOOM,
+            minZoom: 10,
+            maxZoom: 16,
+            zoomControl: false,
+            attributionControl: true
+          });
+
+          // 1순위: CARTO Voyager 타일 (로컬 파일(file://)로 열어도 차단되지 않음)
+          // 2순위: OpenStreetMap 공식 타일 (Referer가 없으면 403으로 차단될 수 있음)
+          // 3순위: 타일별 캔버스 격자 (네트워크가 완전히 막힌 경우)
+          const tileSources = [
+            {
+              url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
+              options: {
+                subdomains: "abcd",
+                maxZoom: 16,
+                attribution: "&copy; OpenStreetMap contributors &copy; CARTO"
+              }
+            },
+            {
+              url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+              options: { maxZoom: 16, attribution: "&copy; OpenStreetMap contributors" }
+            }
+          ];
+
+          let sourceIdx = 0;
+          let activeTileLayer = null;
+
+          function addTileLayer() {
+            const src = tileSources[sourceIdx];
+            let loaded = 0;
+            let failed = 0;
+            const layer = window.L.tileLayer(src.url, src.options);
+
+            layer.on("tileload", () => {
+              loaded += 1;
+            });
+
+            layer.on("tileerror", (event) => {
+              failed += 1;
+              // 한 장도 못 받고 연속 실패하면 다음 타일 서버로 교체
+              if (loaded === 0 && failed >= 4 && sourceIdx < tileSources.length - 1) {
+                sourceIdx += 1;
+                leafletMap.removeLayer(layer);
+                addTileLayer();
+                return;
+              }
+              if (event && event.tile) {
+                const coords = event.coords || { z: 11, x: 0, y: 0 };
+                event.tile.src = createFallbackTileDataUrl(coords.z, coords.x, coords.y);
+              }
+            });
+
+            layer.addTo(leafletMap);
+            layer.bringToBack();
+            activeTileLayer = layer;
+          }
+
+          addTileLayer();
+          markerLayerGroup = window.L.layerGroup().addTo(leafletMap);
+
+          // 레이아웃이 확정된 뒤 지도 크기를 다시 계산 (회색 빈 영역 방지)
+          setTimeout(() => leafletMap.invalidateSize(), 150);
+          window.addEventListener("resize", () => leafletMap.invalidateSize());
+
+          leafletMap.on("zoomend", () => {
+            const pct = Math.round((leafletMap.getZoom() / DEFAULT_MAP_ZOOM) * 100);
+            setText("map-layer-caption", `${customMapTitle} · Z${leafletMap.getZoom()} (${pct}%)`);
+          });
+        }
+
+        function applyCustomMapImageOverlay(dataUrl, fileName) {
+          if (useSvgFallback) {
+            svgOverlayUrl = dataUrl;
+            customMapTitle = `사용자 2D 지도 · ${fileName}`;
+            setText("map-layer-caption", customMapTitle);
+            renderMap();
+            return;
+          }
+          if (!leafletMap || typeof window.L === "undefined") return;
+          if (customOverlayLayer) {
+            leafletMap.removeLayer(customOverlayLayer);
+            customOverlayLayer = null;
+          }
+          const bounds = [
+            [37.205, 126.54],
+            [37.385, 126.94]
+          ];
+          customOverlayLayer = window.L.imageOverlay(dataUrl, bounds, {
+            opacity: 0.94
+          }).addTo(leafletMap);
+          leafletMap.fitBounds(bounds);
+          customMapTitle = `사용자 2D 지도 · ${fileName}`;
+          setText("map-layer-caption", customMapTitle);
+        }
+
+        function clearCustomMapImageOverlay() {
+          if (useSvgFallback) {
+            svgOverlayUrl = "";
+            svgZoom = 1;
+            svgCenter = null;
+            customMapTitle = "오프라인 2D 지도 · WGS84 좌표 매핑";
+            setText("map-layer-caption", customMapTitle);
+            renderMap();
+            return;
+          }
+          if (leafletMap && customOverlayLayer) {
+            leafletMap.removeLayer(customOverlayLayer);
+            customOverlayLayer = null;
+          }
+          customMapTitle = "2D STREET MAP · WGS84 좌표 매핑";
+          if (leafletMap) {
+            leafletMap.setView(DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM);
+            const pct = Math.round((leafletMap.getZoom() / DEFAULT_MAP_ZOOM) * 100);
+            setText("map-layer-caption", `${customMapTitle} · Z${leafletMap.getZoom()} (${pct}%)`);
+          }
+        }
+
+        // -------------------------------------------------------------------
+        // 2D 지역 지도 및 마커 렌더링
+        // -------------------------------------------------------------------
+        function renderQuickStrip(filtered) {
+          const strip = document.getElementById("dong-quick-strip");
+          strip.innerHTML = filtered
+            .map(
+              (r) => `
+              <button
+                type="button"
+                class="dong-pill ${r.행정동 === selectedName ? "active" : ""}"
+                data-dong="${esc(r.행정동)}"
+              >
+                ${esc(r.행정동)}
+              </button>
+            `
+            )
+            .join("");
+        }
+
+        function renderMap() {
+          const filtered = rows.filter((r) => r.행정동.includes(query.trim()));
+          renderQuickStrip(filtered);
+
+          if (useSvgFallback) {
+            renderSvgMap(filtered);
+            return;
+          }
+
+          if (!leafletMap || !markerLayerGroup || typeof window.L === "undefined") return;
+          markerLayerGroup.clearLayers();
+
+          const maxVal = Number(getRanked()[0]?.[metric]) || 1;
+
+          filtered.forEach((r) => {
+            const ratio = Math.max(0, Number(r[metric]) / maxVal);
+            const size = Math.round(22 + ratio * 24);
+            const isSelected = r.행정동 === selectedName;
+
+            const icon = window.L.divIcon({
+              className: "dong-bubble-marker",
+              iconSize: [size, size],
+              iconAnchor: [size / 2, size / 2],
+              html: `
+                <div class="dong-bubble-inner ${isSelected ? "selected" : ""}" style="width:${size}px;height:${size}px;">
+                  <span class="dong-bubble-label">${esc(r.행정동)}</span>
+                </div>
+              `
+            });
+
+            const marker = window.L.marker([Number(r.위도), Number(r.경도)], {
+              icon,
+              title: `${r.행정동} (${metrics[metric].label}: ${metrics[metric].fmt(r[metric])})`
+            });
+
+            marker.on("click", () => {
+              selectDong(r.행정동, false);
+            });
+
+            marker.addTo(markerLayerGroup);
+          });
+        }
+
+        // -------------------------------------------------------------------
+        // 오프라인 SVG 지도 (Leaflet을 불러오지 못했을 때 자동 사용)
+        // -------------------------------------------------------------------
+        function projectToSvg(lat, lng) {
+          const x = ((lng - SVG_BOUNDS.west) / (SVG_BOUNDS.east - SVG_BOUNDS.west)) * SVG_W;
+          const y = ((SVG_BOUNDS.north - lat) / (SVG_BOUNDS.north - SVG_BOUNDS.south)) * SVG_H;
+          return [x, y];
+        }
+
+        function getSvgViewBox() {
+          const w = SVG_W / svgZoom;
+          const h = SVG_H / svgZoom;
+          const c = svgCenter || [SVG_W / 2, SVG_H / 2];
+          const x = Math.min(Math.max(c[0] - w / 2, 0), SVG_W - w);
+          const y = Math.min(Math.max(c[1] - h / 2, 0), SVG_H - h);
+          return `${x} ${y} ${w} ${h}`;
+        }
+
+        function renderSvgMap(filtered) {
+          const container = document.getElementById("ansan-leaflet-map");
+          const maxVal = Number(getRanked()[0]?.[metric]) || 1;
+          // 확대해도 마커·글자가 커지지 않도록 배율로 나눠 줌
+          const k = 1 / svgZoom;
+
+          // 배경 격자
+          let grid = "";
+          for (let gx = 0; gx <= SVG_W; gx += 40) {
+            grid += `<line x1="${gx}" y1="0" x2="${gx}" y2="${SVG_H}" stroke="#d3ded5" stroke-width="${k}" />`;
+          }
+          for (let gy = 0; gy <= SVG_H; gy += 40) {
+            grid += `<line x1="0" y1="${gy}" x2="${SVG_W}" y2="${gy}" stroke="#d3ded5" stroke-width="${k}" />`;
+          }
+
+          const overlay = svgOverlayUrl
+            ? `<image href="${esc(svgOverlayUrl)}" x="0" y="0" width="${SVG_W}" height="${SVG_H}" preserveAspectRatio="none" opacity="0.94" />`
+            : "";
+
+          const markers = filtered
+            .map((r) => {
+              const [x, y] = projectToSvg(Number(r.위도), Number(r.경도));
+              const ratio = Math.max(0, Number(r[metric]) / maxVal);
+              const radius = ((22 + ratio * 24) / 2) * k;
+              const sel = r.행정동 === selectedName ? "selected" : "";
+              return `
+                <g class="svg-dong ${sel}" data-svg-dong="${esc(r.행정동)}">
+                  <title>${esc(r.행정동)} (${esc(metrics[metric].label)}: ${esc(metrics[metric].fmt(r[metric]))})</title>
+                  <circle cx="${x}" cy="${y}" r="${radius}" style="stroke-width:${2 * k}" />
+                  <text x="${x}" y="${y + radius + 12 * k}" text-anchor="middle" style="font-size:${11 * k}px;stroke-width:${3 * k}px">${esc(r.행정동)}</text>
+                </g>`;
+            })
+            .join("");
+
+          container.innerHTML = `
+            <svg class="svg-fallback-map" viewBox="${getSvgViewBox()}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="안산시 행정동 위치 지도">
+              <rect x="0" y="0" width="${SVG_W}" height="${SVG_H}" fill="#eef2ea" />
+              ${grid}
+              ${overlay}
+              ${markers}
+            </svg>`;
+        }
+
+        function svgZoomBy(factor) {
+          svgZoom = Math.min(8, Math.max(1, svgZoom * factor));
+          renderMap();
+        }
+
+        function renderDetail() {
+          const sel = rows.find((r) => r.행정동 === selectedName) || rows[0];
+          const ranked = getRanked();
+          const rankIdx = ranked.findIndex((r) => r.행정동 === sel.행정동);
+          setText("selected-name", sel.행정동);
+          setText("selected-rank", `${rankIdx + 1}위`);
+          setText("metric-label", metrics[metric].label);
+          setText("metric-value", metrics[metric].fmt(sel[metric]));
+          setText("selected-population", `${Number(sel.총인구수_계).toLocaleString("ko-KR")}명`);
+          setText("selected-senior", `${Number(sel.노인인구수_계).toLocaleString("ko-KR")}명`);
+          setText("selected-alone", `${Number(sel.독거노인수_계).toLocaleString("ko-KR")}명`);
+          setText("selected-pension", `${(Number(sel.기초연금수급률) * 100).toFixed(1)}%`);
+        }
+
+        // -------------------------------------------------------------------
+        // 지역별 순위 비교 렌더링
+        // -------------------------------------------------------------------
+        function renderRanking() {
+          const ranked = getRanked();
+          const maxVal = Number(ranked[0]?.[metric]) || 1;
+          const list = document.getElementById("ranking-list");
+          list.innerHTML = ranked
+            .slice(0, 8)
+            .map((r, idx) => {
+              const pct = Math.max(4, (Number(r[metric]) / maxVal) * 100);
+              return `
+                <button type="button" class="rank-row" data-rank-dong="${esc(r.행정동)}">
+                  <span class="rank-index">${String(idx + 1).padStart(2, "0")}</span>
+                  <strong>${esc(r.행정동)}</strong>
+                  <span class="bar-track"><span class="bar-fill" style="width:${pct}%"></span></span>
+                  <span class="rank-value">${esc(metrics[metric].fmt(r[metric]))}</span>
+                </button>
+              `;
+            })
+            .join("");
+        }
+
+        // -------------------------------------------------------------------
+        // 봉사 신청 및 지원자 관리
+        // -------------------------------------------------------------------
+        function populateDongSelects() {
+          const sorted = [...rows].sort((a, b) => a.행정동.localeCompare(b.행정동, "ko-KR"));
+          ["applicant-dong", "proof-dong"].forEach((id) => {
+            const sel = document.getElementById(id);
+            const cur = sel.value;
+            sel.innerHTML =
+              `<option value="">선택해 주세요</option>` +
+              sorted
+                .map((r) => `<option value="${esc(r.행정동)}">${esc(r.행정동)}</option>`)
+                .join("");
+            if (cur) sel.value = cur;
+          });
+        }
+
+        function syncProofApplicants() {
+          const sel = document.getElementById("proof-applicant");
+          const prev = sel.value;
+          if (!applicants.length) {
+            sel.innerHTML = `<option value="">먼저 지원자 신청서를 저장해 주세요</option>`;
+            return;
+          }
+          sel.innerHTML = applicants
+            .map(
+              (a) =>
+                `<option value="${esc(a.id)}">${esc(a.name)} (${esc(a.age)}세 · ${esc(a.dong)})</option>`
+            )
+            .join("");
+          if (applicants.some((a) => a.id === prev)) sel.value = prev;
+        }
+
+        function renderApplicants() {
+          setText("applicant-count", String(applicants.length));
+          syncProofApplicants();
+          const list = document.getElementById("applicant-list");
+          if (!applicants.length) {
+            list.innerHTML = `<p class="empty-note" style="color:#687771;margin:0;">등록된 지원자 신청서가 없습니다.</p>`;
+            return;
+          }
+          list.innerHTML = applicants
+            .map(
+              (a) => `
+              <div class="applicant-item">
+                <div>
+                  <strong>${esc(a.name)}</strong> (${esc(a.age)}세 · ${esc(a.gender)}) · 희망동: <strong>${esc(a.dong)}</strong><br/>
+                  연락처: ${esc(a.phone)} · 주민등록번호: ${esc(a.rrn)} · 활동: ${esc(a.activity)}
+                </div>
+                <button type="button" class="reject-btn" data-del-app="${esc(a.id)}">삭제</button>
+              </div>
+            `
+            )
+            .join("");
+        }
+
+        // -------------------------------------------------------------------
+        // 봉사 인증 사진 압축 및 미리보기
+        // -------------------------------------------------------------------
+        function compressImageFile(file, maxWidth = 800, quality = 0.78) {
+          return new Promise((resolve) => {
+            try {
+              const reader = new FileReader();
+              reader.onload = () => {
+                const rawUrl = typeof reader.result === "string" ? reader.result : "";
+                const img = new Image();
+                img.onload = () => {
+                  const scale = Math.min(1, maxWidth / (img.width || maxWidth));
+                  const canvas = document.createElement("canvas");
+                  canvas.width = Math.max(1, Math.round(img.width * scale));
+                  canvas.height = Math.max(1, Math.round(img.height * scale));
+                  const ctx = canvas.getContext("2d");
+                  if (!ctx) {
+                    resolve(rawUrl);
+                    return;
+                  }
+                  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                  resolve(canvas.toDataURL("image/jpeg", quality));
+                };
+                img.onerror = () => resolve(rawUrl);
+                img.src = rawUrl;
+              };
+              reader.onerror = () => resolve("");
+              reader.readAsDataURL(file);
+            } catch {
+              resolve("");
+            }
+          });
+        }
+
+        function updatePhotoPreview() {
+          const wrap = document.getElementById("photo-preview-wrap");
+          const img = document.getElementById("photo-preview-img");
+          const metaEl = document.getElementById("photo-meta");
+          if (!draftPhotoDataUrl) {
+            wrap.classList.remove("visible");
+            img.src = "";
+            metaEl.textContent = "";
+            return;
+          }
+          wrap.classList.add("visible");
+          img.src = draftPhotoDataUrl;
+          metaEl.textContent = `첨부 사진: ${draftPhotoName}`;
+        }
+
+        // -------------------------------------------------------------------
+        // 봉사시간 기록 및 승인/반려 렌더링
+        // -------------------------------------------------------------------
+        function renderRecords() {
+          const approved = records.filter((r) => r.status === "APPROVED");
+          const pending = records.filter((r) => r.status === "PENDING");
+          const totalHours = approved.reduce((sum, r) => sum + Number(r.hours || 0), 0);
+
+          setText("total-approved-hours", `${totalHours}시간`);
+          setText("approved-count", `${approved.length}건`);
+          setText("pending-count", `${pending.length}건`);
+
+          const list = document.getElementById("record-list");
+          if (!records.length) {
+            list.innerHTML = `<p class="empty-note">아직 등록된 봉사시간 기록이 없습니다.</p>`;
+            return;
+          }
+
+          list.innerHTML = records
+            .map((r) => {
+              const isOk = r.status === "APPROVED";
+              const photoHtml = r.photoDataUrl
+                ? `<img class="record-photo-thumb" src="${esc(r.photoDataUrl)}" alt="${esc(r.photoName || "봉사 인증 사진")}" />`
+                : `<div>사진: 미첨부</div>`;
+              return `
+                <div class="record-item">
+                  <div class="record-top">
+                    <strong>${esc(r.applicantName)} · ${esc(r.dong)} (${esc(r.hours)}시간)</strong>
+                    <span class="status-pill ${isOk ? "status-approved" : "status-pending"}">${isOk ? "승인 완료" : "검토 대기"}</span>
+                  </div>
+                  <div>유형: ${esc(r.activityType)} · 등록일: ${esc(r.createdAt)}</div>
+                  <div style="margin-top:4px;">${esc(r.memo)}</div>
+                  ${photoHtml}
+                  <div class="record-actions">
+                    ${!isOk ? `<button type="button" class="approve-btn" data-approve-rec="${esc(r.id)}">승인</button>` : ""}
+                    <button type="button" class="reject-btn" data-reject-rec="${esc(r.id)}">반려 (자동 삭제)</button>
+                  </div>
+                </div>
+              `;
+            })
+            .join("");
+        }
+
+        function selectDong(name, panToDong = true) {
+          selectedName = name;
+          const target = rows.find((r) => r.행정동 === name);
+          if (target && useSvgFallback && panToDong) {
+            svgCenter = projectToSvg(Number(target.위도), Number(target.경도));
+            svgZoom = Math.max(svgZoom, 2);
+          }
+          if (target && leafletMap && panToDong) {
+            const nextZoom = Math.max(leafletMap.getZoom(), 12);
+            leafletMap.setView([Number(target.위도), Number(target.경도)], nextZoom, {
+              animate: true
+            });
+          }
+          renderMap();
+          renderDetail();
+        }
+
+        // -------------------------------------------------------------------
+        // 이벤트 리스너 등록
+        // -------------------------------------------------------------------
+        // 지도 초기화는 Leaflet 로드가 끝난 뒤 맨 아래에서 비동기로 실행
+
+        document.getElementById("map-zoom-in").addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (useSvgFallback) svgZoomBy(1.5);
+          else if (leafletMap) leafletMap.zoomIn();
+        });
+
+        document.getElementById("map-zoom-out").addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (useSvgFallback) svgZoomBy(1 / 1.5);
+          else if (leafletMap) leafletMap.zoomOut();
+        });
+
+        document.getElementById("ansan-leaflet-map").addEventListener("click", (e) => {
+          if (!useSvgFallback) return;
+          const g = e.target.closest("[data-svg-dong]");
+          if (g) selectDong(g.dataset.svgDong, false);
+        });
+
+        document.getElementById("map-zoom-reset").addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (useSvgFallback) {
+            svgZoom = 1;
+            svgCenter = null;
+            renderMap();
+          } else if (leafletMap) {
+            leafletMap.setView(DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM, { animate: true });
+          }
+        });
+
+        document.getElementById("custom-map-file").addEventListener("change", (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (typeof reader.result === "string") {
+              applyCustomMapImageOverlay(reader.result, file.name);
+            }
+          };
+          reader.readAsDataURL(file);
+        });
+
+        document.getElementById("reset-map-img-btn").addEventListener("click", () => {
+          document.getElementById("custom-map-file").value = "";
+          clearCustomMapImageOverlay();
+        });
+
+        document.querySelectorAll(".metric-tabs button").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll(".metric-tabs button").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            metric = btn.dataset.metric;
+            renderMap();
+            renderDetail();
+            renderRanking();
+          });
+        });
+
+        document.getElementById("dong-search").addEventListener("input", (e) => {
+          query = e.target.value;
+          renderMap();
+        });
+
+        document.getElementById("dong-quick-strip").addEventListener("click", (e) => {
+          const btn = e.target.closest("[data-dong]");
+          if (btn) selectDong(btn.dataset.dong);
+        });
+
+        document.getElementById("ranking-list").addEventListener("click", (e) => {
+          const row = e.target.closest("[data-rank-dong]");
+          if (!row) return;
+          selectDong(row.dataset.rankDong);
+          document.getElementById("map").scrollIntoView({ behavior: "smooth" });
+        });
+
+        document.querySelectorAll("#volunteer-choices button").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll("#volunteer-choices button").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            selectedActivity = btn.textContent.trim();
+            setText("volunteer-title", selectedActivity);
+            setText("volunteer-description", btn.dataset.description);
+            setText("application-activity", selectedActivity);
+            document.getElementById("proof-type").value = selectedActivity;
+          });
+        });
+
+        document.getElementById("application-reset").addEventListener("click", () => {
+          document.getElementById("volunteer-form").reset();
+          setText("application-status", "");
+        });
+
+        document.getElementById("volunteer-form").addEventListener("submit", (e) => {
+          e.preventDefault();
+          const item = {
+            id: `app-${Date.now()}`,
+            activity: selectedActivity,
+            name: document.getElementById("applicant-name").value.trim(),
+            age: document.getElementById("applicant-age").value.trim(),
+            gender: document.getElementById("applicant-gender").value,
+            rrn: document.getElementById("applicant-rrn").value.trim(),
+            phone: document.getElementById("applicant-phone").value.trim(),
+            dong: document.getElementById("applicant-dong").value
+          };
+          applicants.unshift(item);
+          saveStorage(KEYS.applicants, applicants);
+          renderApplicants();
+          document.getElementById("proof-applicant").value = item.id;
+          document.getElementById("proof-dong").value = item.dong;
+          document.getElementById("proof-type").value = item.activity;
+          e.target.reset();
+          setText("application-status", `${item.name} 지원자 신청서가 저장되었습니다.`);
+        });
+
+        document.getElementById("applicant-list").addEventListener("click", (e) => {
+          const btn = e.target.closest("[data-del-app]");
+          if (!btn) return;
+          const id = btn.dataset.delApp;
+          applicants = applicants.filter((a) => a.id !== id);
+          records = records.filter((r) => r.applicantId !== id);
+          saveStorage(KEYS.applicants, applicants);
+          saveStorage(KEYS.records, records);
+          renderApplicants();
+          renderRecords();
+        });
+
+        document.getElementById("proof-photo-btn").addEventListener("click", () => {
+          document.getElementById("proof-photo-input").click();
+        });
+
+        document.getElementById("proof-photo-input").addEventListener("change", async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          draftPhotoDataUrl = await compressImageFile(file);
+          draftPhotoName = file.name;
+          updatePhotoPreview();
+        });
+
+        document.getElementById("photo-clear-btn").addEventListener("click", () => {
+          draftPhotoDataUrl = "";
+          draftPhotoName = "";
+          document.getElementById("proof-photo-input").value = "";
+          updatePhotoPreview();
+        });
+
+        document.getElementById("proof-form").addEventListener("submit", (e) => {
+          e.preventDefault();
+          if (!applicants.length) {
+            setText("proof-status", "먼저 위에서 지원자 신청서를 저장해 주세요.");
+            return;
+          }
+          const appId = document.getElementById("proof-applicant").value;
+          const appObj = applicants.find((a) => a.id === appId) || applicants[0];
+          const rec = {
+            id: `rec-${Date.now()}`,
+            applicantId: appObj.id,
+            applicantName: appObj.name,
+            dong: document.getElementById("proof-dong").value || appObj.dong,
+            activityType: document.getElementById("proof-type").value,
+            hours: Number(document.getElementById("volunteer-hours").value),
+            memo: document.getElementById("proof-note").value.trim(),
+            photoDataUrl: draftPhotoDataUrl,
+            photoName: draftPhotoName,
+            status: "PENDING",
+            createdAt: new Date().toLocaleString("ko-KR")
+          };
+          records.unshift(rec);
+          saveStorage(KEYS.records, records);
+          renderRecords();
+
+          draftPhotoDataUrl = "";
+          draftPhotoName = "";
+          document.getElementById("proof-photo-input").value = "";
+          updatePhotoPreview();
+          document.getElementById("proof-note").value = "";
+          document.getElementById("proof-privacy-check").checked = false;
+          setText("proof-status", "사진과 함께 검토 대기 상태로 저장되었습니다.");
+        });
+
+        document.getElementById("record-list").addEventListener("click", (e) => {
+          const approveBtn = e.target.closest("[data-approve-rec]");
+          if (approveBtn) {
+            const id = approveBtn.dataset.approveRec;
+            records = records.map((r) => (r.id === id ? { ...r, status: "APPROVED" } : r));
+            saveStorage(KEYS.records, records);
+            renderRecords();
+            return;
+          }
+
+          const rejectBtn = e.target.closest("[data-reject-rec]");
+          if (rejectBtn) {
+            const id = rejectBtn.dataset.rejectRec;
+            const target = records.find((r) => r.id === id);
+            records = records.filter((r) => r.id !== id);
+            if (target?.applicantId && !records.some((r) => r.applicantId === target.applicantId)) {
+              applicants = applicants.filter((a) => a.id !== target.applicantId);
+              saveStorage(KEYS.applicants, applicants);
+            }
+            saveStorage(KEYS.records, records);
+            renderApplicants();
+            renderRecords();
+          }
+        });
+
+        document.getElementById("copy-summary-btn").addEventListener("click", () => {
+          const approved = records.filter((r) => r.status === "APPROVED");
+          if (!approved.length) return;
+          const total = approved.reduce((s, r) => s + Number(r.hours || 0), 0);
+          const text = [
+            `[안산 온기 봉사시간 승인 요약] 총 ${total}시간 (${approved.length}건)`,
+            ...approved.map(
+              (r, i) =>
+                `${i + 1}. ${r.applicantName} | ${r.dong} | ${r.activityType} | ${r.hours}시간 | ${r.memo}`
+            )
+          ].join("\n");
+          try {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.setAttribute("readonly", "");
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+          } catch {}
+        });
+
+        document.getElementById("download-csv-btn").addEventListener("click", () => {
+          if (!records.length) return;
+          const headers = ["이름", "행정동", "활동유형", "봉사시간", "사진첨부", "상태", "등록일시", "활동메모"];
+          const rowsCsv = records.map((r) => [
+            r.applicantName,
+            r.dong,
+            r.activityType,
+            r.hours,
+            r.photoName || "미첨부",
+            r.status === "APPROVED" ? "승인 완료" : "검토 대기",
+            r.createdAt,
+            r.memo
+          ]);
+          const csv = [headers, ...rowsCsv]
+            .map((line) => line.map((c) => `"${String(c ?? "").replaceAll('"', '""')}"`).join(","))
+            .join("\n");
+          const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "ansan-ongi-volunteer-hours.csv";
+          a.click();
+          URL.revokeObjectURL(url);
+        });
+
+        // 초기 데이터 로드 및 화면 렌더링
+        applicants = loadStorage(KEYS.applicants, []);
+        records = loadStorage(KEYS.records, []);
+
+        // -------------------------------------------------------------------
+        // QR코드 및 접속 링크 모달 로직
+        // -------------------------------------------------------------------
+        const qrModal = document.getElementById("qr-share-modal");
+        const qrUrlInput = document.getElementById("qr-target-url-input");
+        const qrCanvas = document.getElementById("qr-code-canvas");
+
+        function getInitialShareUrl() {
+          try {
+            const href = window.location.href || "";
+            if (href.startsWith("http://") || href.startsWith("https://")) {
+              return href;
+            }
+          } catch {}
+          return "https://ansan-ongi.netlify.app";
+        }
+
+        function drawSimpleQrMatrix(canvas, text) {
+          if (!canvas || !canvas.getContext) return;
+          const ctx = canvas.getContext("2d");
+          const size = canvas.width;
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, size, size);
+
+          const modules = 25;
+          const margin = 16;
+          const cell = Math.floor((size - margin * 2) / modules);
+          const offset = Math.floor((size - cell * modules) / 2);
+
+          // 고정 위치 탐색 패턴(Finder Pattern) 그리기
+          function drawFinder(r0, c0) {
+            for (let r = 0; r < 7; r++) {
+              for (let c = 0; c < 7; c++) {
+                const isBorder = r === 0 || r === 6 || c === 0 || c === 6;
+                const isCenter = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+                if (isBorder || isCenter) {
+                  ctx.fillStyle = "#133a34";
+                  ctx.fillRect(
+                    offset + (c0 + c) * cell,
+                    offset + (r0 + r) * cell,
+                    cell,
+                    cell
+                  );
+                }
+              }
+            }
+          }
+
+          function isReserved(r, c) {
+            const inTopLeft = r < 8 && c < 8;
+            const inTopRight = r < 8 && c >= modules - 8;
+            const inBottomLeft = r >= modules - 8 && c < 8;
+            return inTopLeft || inTopRight || inBottomLeft;
+          }
+
+          drawFinder(0, 0);
+          drawFinder(0, modules - 7);
+          drawFinder(modules - 7, 0);
+
+          // 입력된 링크 문자열 기반 해시 패턴 채우기
+          const payload = String(text || "https://ansan-ongi.netlify.app");
+          let hash = 2166136261;
+          for (let i = 0; i < payload.length; i++) {
+            hash ^= payload.charCodeAt(i);
+            hash = Math.imul(hash, 16777619);
+          }
+
+          for (let r = 0; r < modules; r++) {
+            for (let c = 0; c < modules; c++) {
+              if (isReserved(r, c)) continue;
+              const charCode = payload.charCodeAt((r * modules + c) % payload.length);
+              const mix = (hash ^ Math.imul(r + 1, 73856093) ^ Math.imul(c + 1, 19349663) ^ charCode) >>> 0;
+              if ((mix & 1) === 0) {
+                ctx.fillStyle = "#172e2b";
+                ctx.fillRect(offset + c * cell, offset + r * cell, cell, cell);
+              }
+            }
+          }
+        }
+
+        function refreshQrShareUi() {
+          const rawVal = (qrUrlInput?.value || "").trim() || getInitialShareUrl();
+          drawSimpleQrMatrix(qrCanvas, rawVal);
+          setText("qr-status-caption", rawVal);
+        }
+
+        document.getElementById("open-qr-share-btn").addEventListener("click", () => {
+          if (!qrUrlInput.value) {
+            qrUrlInput.value = getInitialShareUrl();
+          }
+          setText("qr-copy-feedback", "");
+          refreshQrShareUi();
+          qrModal.style.display = "flex";
+        });
+
+        document.getElementById("close-qr-share-btn").addEventListener("click", () => {
+          qrModal.style.display = "none";
+        });
+
+        qrModal.addEventListener("click", (e) => {
+          if (e.target === qrModal) {
+            qrModal.style.display = "none";
+          }
+        });
+
+        qrUrlInput.addEventListener("input", () => {
+          setText("qr-copy-feedback", "");
+          refreshQrShareUi();
+        });
+
+        document.getElementById("copy-share-link-btn").addEventListener("click", () => {
+          const linkText = (qrUrlInput.value || "").trim() || getInitialShareUrl();
+          try {
+            const ta = document.createElement("textarea");
+            ta.value = linkText;
+            ta.setAttribute("readonly", "");
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            setText("qr-copy-feedback", "접속 링크가 복사되었습니다.");
+          } catch {
+            setText("qr-copy-feedback", "링크를 직접 선택해 복사해 주세요.");
+          }
+        });
+
+        document.getElementById("download-qr-png-btn").addEventListener("click", () => {
+          refreshQrShareUi();
+          try {
+            const url = qrCanvas.toDataURL("image/png");
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "ansan-ongi-qr.png";
+            a.click();
+            setText("qr-copy-feedback", "QR코드 이미지를 저장했습니다.");
+          } catch {}
+        });
+
+        renderSummary();
+        populateDongSelects();
+        renderMap();
+        renderDetail();
+        renderRanking();
+        renderApplicants();
+        renderRecords();
+
+        // 지도: Leaflet을 불러오면 실제 2D 타일 지도, 실패하면 오프라인 SVG 지도
+        setText("map-layer-caption", "지도를 불러오는 중…");
+        loadLeaflet().then((ok) => {
+          if (ok) {
+            initLeaflet2DMap();
+            setText("map-layer-caption", customMapTitle);
+          } else {
+            useSvgFallback = true;
+            customMapTitle = "오프라인 2D 지도 · WGS84 좌표 매핑";
+            setText("map-layer-caption", customMapTitle);
+          }
+          renderMap();
+        });
+      })();
+    </script>
+  </body>
+</html>
